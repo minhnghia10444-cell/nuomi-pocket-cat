@@ -8,7 +8,6 @@
   const revoke = byId("revoke-shortcut-key");
   const output = byId("shortcut-key");
   const box = byId("shortcut-key-box");
-  const address = "https://nuomi-pocket-cat.branchingburr32.chatgpt.site/api/shortcut.mp3";
   const waitingForCredentials = "先在上方保存「火山方舟密钥」和「豆包语音密钥」，再生成口令。";
 
   async function request(method = "GET") {
@@ -90,15 +89,6 @@
       status.textContent = "长按复制已选中的口令。";
     }
   });
-  byId("copy-shortcut-url").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      status.textContent = "地址已复制。";
-    } catch {
-      status.textContent = address;
-    }
-  });
-
   function openFromLink() {
     if (location.hash !== "#shortcut") return;
     byId("open-chat").click();
