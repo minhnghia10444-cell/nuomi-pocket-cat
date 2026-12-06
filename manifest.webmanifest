@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "糯米小窝",
+  "short_name": "糯米小窝",
+  "lang": "zh-CN",
+  "description": "一只可以摸摸、喂零食和陪玩的小橘猫。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9f1e7",
+  "theme_color": "#f9f1e7",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

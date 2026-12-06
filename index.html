@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9f1e7">
+  <meta name="description" content="一只住在 iPhone 主屏幕里的小橘猫。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="糯米小窝">
+  <title>糯米小窝</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="pet.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="paw" viewBox="0 0 24 24"><path d="M12 11c-2.1 0-3.3 2.2-5 3.6-3 2.5-1.3 5.9 1.5 5.1 1.3-.4 2.1-.9 3.5-.9s2.2.5 3.5.9c2.8.8 4.5-2.6 1.5-5.1-1.7-1.4-2.9-3.6-5-3.6Z" fill="currentColor" stroke="none"/><ellipse cx="4.8" cy="9.9" rx="1.8" ry="2.5" transform="rotate(-26 4.8 9.9)" fill="currentColor" stroke="none"/><ellipse cx="9.5" cy="5.9" rx="1.9" ry="2.7" transform="rotate(-12 9.5 5.9)" fill="currentColor" stroke="none"/><ellipse cx="15.2" cy="6.2" rx="1.9" ry="2.7" transform="rotate(16 15.2 6.2)" fill="currentColor" stroke="none"/><ellipse cx="19.5" cy="10.2" rx="1.8" ry="2.5" transform="rotate(27 19.5 10.2)" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m14.6 6.4 3 3M4 20l3.8-.9L19.3 7.6a2.1 2.1 0 0 0-3-3L4.9 16.2 4 20Z"/></symbol>
+    <symbol id="bowl" viewBox="0 0 24 24"><path d="M3 12h18a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8ZM5 7h.01M12 5h.01M19 7h.01" stroke-width="1.9"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.6 5.7a4.8 4.8 0 0 0-6.8 0L12 7.5l-1.8-1.8a4.8 4.8 0 0 0-6.8 6.8L12 21l8.6-8.5a4.8 4.8 0 0 0 0-6.8Z"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/><path d="M16.5 3.5v4m-2-2h4m1.5 3v3m-1.5-1.5h3"/></symbol>
+    <symbol id="wand" viewBox="0 0 24 24"><path d="m4 20 10-10m-5 1 4 4m5-13v6m-3-3h6m-3 9v4m-2-2h4M7 3v4M5 5h4"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8v6m-3-3h6"/></symbol>
+  </svg>
+
+  <main class="nest">
+    <header class="topbar">
+      <div class="brand"><span class="brand-icon"><svg><use href="#paw"/></svg></span><h1>糯米小窝</h1></div>
+      <button class="plain-button" type="button" id="open-rename"><svg aria-hidden="true"><use href="#edit"/></svg>改名字</button>
+    </header>
+
+    <section class="room" aria-label="宠物小窝">
+      <div class="window" aria-hidden="true"></div>
+      <div class="sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>·</span></div>
+      <div class="rug" aria-hidden="true"></div>
+      <div class="nameplate"><h2 id="pet-name">糯米</h2><p id="pet-status">精神不错</p></div>
+      <button class="cat" type="button" id="pet-cat" aria-label="摸摸糯米">
+        <img src="nuomi.png" alt="" width="760" height="760" draggable="false" fetchpriority="high">
+      </button>
+      <span class="reaction" id="reaction" aria-hidden="true"></span>
+      <div class="cat-hint" id="pet-message" role="status" aria-live="polite">点点我，摸摸头</div>
+    </section>
+
+    <section class="care" aria-label="照顾小猫">
+      <div class="meters" aria-label="宠物状态">
+        <div class="meter hunger"><span id="hunger-label"><svg aria-hidden="true"><use href="#bowl"/></svg>饱腹</span><progress id="hunger" max="100" value="74" aria-labelledby="hunger-label"></progress></div>
+        <div class="meter mood"><span id="mood-label"><svg aria-hidden="true"><use href="#heart"/></svg>心情</span><progress id="mood" max="100" value="78" aria-labelledby="mood-label"></progress></div>
+        <div class="meter energy"><span id="energy-label"><svg aria-hidden="true"><use href="#moon"/></svg>精力</span><progress id="energy" max="100" value="82" aria-labelledby="energy-label"></progress></div>
+      </div>
+      <div class="actions">
+        <button type="button" data-care="feed"><span class="action-icon"><svg aria-hidden="true"><use href="#bowl"/></svg></span>喂零食</button>
+        <button type="button" data-care="play"><span class="action-icon"><svg aria-hidden="true"><use href="#wand"/></svg></span>陪它玩</button>
+        <button type="button" data-care="nap" aria-pressed="false"><span class="action-icon"><svg aria-hidden="true"><use href="#moon"/></svg></span><span id="nap-label">睡一会</span></button>
+      </div>
+    </section>
+
+    <button class="install plain-button" type="button" id="open-install"><svg aria-hidden="true"><use href="#phone"/></svg>添加到主屏幕</button>
+    <p id="storage-note" class="storage-note" hidden>这个浏览器暂时无法保存进度。</p>
+  </main>
+
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <h2 id="rename-title">给小猫起名字</h2>
+      <label for="rename-input">小猫的名字</label>
+      <input id="rename-input" name="pet-name" maxlength="12" required autocomplete="off" enterkeyhint="done">
+      <div class="dialog-buttons"><button type="button" data-close>取消</button><button type="submit" class="primary">保存</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <h2 id="install-title">把小猫带到主屏幕</h2>
+    <ol><li>在 iPhone 上用 Safari 打开这个网址。</li><li>点「共享」，再点「添加到主屏幕」。</li><li>如果看到「作为网页 App 打开」，打开它，然后点「添加」。</li></ol>
+    <button type="button" class="primary" data-close>知道了</button>
+  </dialog>
+</body>
+</html>
