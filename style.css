@@ -239,3 +239,12 @@ dialog .primary { background: #95503a; color: #fff; }
 .provider-links a { color: #793d2d; text-underline-offset: 2px; }
 #voice-choice { max-width: 100%; font: inherit; min-height: 44px; border: 1px solid #d4ac95; border-radius: 10px; background: white; color: inherit; padding: 5px 9px; }
 #doubao-status { margin: 8px 0 0; }
+
+.shortcut-setup { margin-top: 14px; border-top: 1px solid #ecd5c3; padding-top: 12px; font-size: .875rem; }
+.shortcut-setup summary { cursor: pointer; font-size: 1rem; font-weight: 700; }
+.shortcut-setup p { margin: 8px 0; overflow-wrap: anywhere; }
+.shortcut-setup ol { margin: 10px 0; padding-left: 1.3rem; }
+.shortcut-setup a { color: #793d2d; text-underline-offset: 3px; }
+.shortcut-actions { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+#shortcut-key-box { margin: 10px 0; }
+#shortcut-key { margin: 4px 0; text-overflow: ellipsis; }

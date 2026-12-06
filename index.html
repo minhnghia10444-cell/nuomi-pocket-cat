@@ -11,13 +11,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script defer src="pet-state.js?v=6"></script>
-  <script defer src="pet.js?v=6"></script>
-  <script defer src="sync.js?v=6"></script>
-  <script defer src="lookup.js?v=6"></script>
-  <script defer src="voice.js?v=6"></script>
-  <script defer src="float.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script defer src="pet-state.js?v=7"></script>
+  <script defer src="pet.js?v=7"></script>
+  <script defer src="sync.js?v=7"></script>
+  <script defer src="lookup.js?v=7"></script>
+  <script defer src="voice.js?v=7"></script>
+  <script defer src="float.js?v=7"></script>
+  <script defer src="shortcut-setup.js?v=7"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -156,6 +157,29 @@
       <label for="voice-choice">手机朗读声音</label>
       <select id="voice-choice"><option value="">温柔女声（自动）</option></select>
       <p class="chat-status" id="doubao-status" role="status"></p>
+      <details id="shortcut-setup" class="shortcut-setup">
+        <summary>设置 iPhone「问糯米」</summary>
+        <p>先保存上方的两个豆包密钥，再生成「问糯米」专用口令。</p>
+        <div class="shortcut-actions">
+          <button type="button" id="make-shortcut-key">生成口令</button>
+          <button type="button" id="revoke-shortcut-key" hidden>撤销口令</button>
+        </div>
+        <div id="shortcut-key-box" hidden>
+          <label for="shortcut-key">这次生成的口令</label>
+          <input id="shortcut-key" type="text" readonly autocomplete="off" spellcheck="false">
+          <button type="button" id="copy-shortcut-key">复制口令</button>
+        </div>
+        <p id="shortcut-status" class="chat-status" role="status"></p>
+        <ol>
+          <li>在「快捷指令」里新建一条，命名为「问糯米」。添加「听写文本」，语言选普通话，说完停顿时结束听写。</li>
+          <li>添加「获取 URL 内容」，填下面的地址。展开设置，方法选 <code>POST</code>，标头新增 <code>X-Nuomi-Shortcut</code>，值粘贴刚才的口令。请求体选 <code>JSON</code>，新增文本 <code>question</code>，值选上一步的「听写文本」变量。</li>
+          <li>添加「播放声音」，声音选「URL 内容」，保存。以后说「嘿 Siri，问糯米」，等它开始听就能问。</li>
+        </ol>
+        <div class="shortcut-actions">
+          <button type="button" id="copy-shortcut-url">复制地址</button>
+          <a href="shortcuts://create-shortcut">在 iPhone 新建快捷指令</a>
+        </div>
+      </details>
       <div class="dialog-buttons">
         <button type="button" id="disconnect-doubao" hidden>断开</button>
         <button type="button" data-close>返回</button>

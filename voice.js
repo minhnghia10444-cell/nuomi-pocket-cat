@@ -124,6 +124,7 @@
       configured = await result.json();
       cachedSpeech = undefined;
       setupStatus.textContent = "保存好了。返回跟糯米说句话，就能试用。";
+      settings.dispatchEvent(new Event("provider-changed"));
       setStatus(configured.ark ? "可以问糯米，让豆包帮忙查资料。" : "已保存豆包语音。");
     } catch (error) {
       setupStatus.textContent = errorText(error);
@@ -140,6 +141,7 @@
       configured = await (await provider({ method: "DELETE", signal: AbortSignal.timeout(7000) })).json();
       cachedSpeech = undefined;
       setupStatus.textContent = "已断开豆包。";
+      settings.dispatchEvent(new Event("provider-changed"));
       updateControls();
     } catch (error) {
       setupStatus.textContent = errorText(error);

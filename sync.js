@@ -118,8 +118,8 @@ const petConnection = (() => {
     return connecting;
   }
 
-  function authorized(options) {
-    return fetch(new URL("/api/doubao", apiOrigin), {
+  function authorized(options, path = "/api/doubao") {
+    return fetch(new URL(path, apiOrigin), {
       ...options,
       cache: "no-store",
       headers: { Authorization: `Bearer ${key}`, ...(options?.body ? { "Content-Type": "application/json" } : {}) }
