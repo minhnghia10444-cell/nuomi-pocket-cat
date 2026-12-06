@@ -15,13 +15,21 @@
   const audio = byId("voice-audio");
   const nativeRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-  const providerNote = "AI 问答由 Puter 提供，用量计入你的 Puter 账户。";
+  const providerNote = "AI 联网由 Puter 提供，用量计入你的 Puter 账户。";
   let sdkPromise;
   let activeMic;
   let pending;
   let latestReply = "";
   let history = [];
   let playbackVersion = 0;
+  const jokes = [
+    "你知道猫咪为什么不打字吗？因为它只会按喵键。",
+    "有一天，小猫想做数学题。写着写着就睡着了，因为它最会算的是呼噜数。",
+    "鱼为什么不回我消息？它说自己不在网上，在水里。喵～",
+    "小猫去图书馆借书。管理员问想借哪一本？它说，要有猫砂的，方便做笔记。",
+    "我练了半天钢琴，终于会一首了。曲名叫《不小心踩到琴键》。"
+  ];
+  let jokeIndex = Math.floor(Math.random() * jokes.length);
 
   function setStatus(text) {
     status.textContent = text;
@@ -33,7 +41,7 @@
 
   function updateControls() {
     const connected = signedIn();
-    enable.textContent = connected ? "AI 问答已连接" : "启用 AI 问答";
+    enable.textContent = connected ? "AI 联网已连接" : "启用 AI 联网";
     enable.disabled = connected;
     cloudChoice.hidden = !connected || !canRecord;
     cloud.disabled = !nativeRecognition;
@@ -73,7 +81,7 @@
 
   function describeError(error) {
     const code = error?.error?.code || error?.code || error?.error || error?.name;
-    if (code === "popup_blocked" || code === "auth_window_closed") return "授权窗口未完成。请在 Safari 打开本页，再点启用 AI 问答。";
+    if (code === "popup_blocked" || code === "auth_window_closed") return "授权窗口未完成。请在 Safari 打开本页，再点启用 AI 联网。";
     if (code === "NotAllowedError") return "浏览器未授权麦克风。你可以在 Safari 设置中授权，或用键盘输入。";
     if (code === "TimeoutError") return "这次回复等得有点久，可以再试一次。";
     if (code === "insufficient_funds" || code === "usage_limit_exceeded") return "Puter 用量不足。普通摸摸、喂饭可以继续用。";
@@ -85,7 +93,7 @@
       setStatus("正在加载，稍后再点一次启用。");
       try {
         await loadSDK();
-        if (dialog.open) setStatus("已准备好。请点「启用 AI 问答」打开 Puter 授权。");
+        if (dialog.open) setStatus("已准备好。请点「启用 AI 联网」打开 Puter 授权。");
       } catch {
         if (dialog.open) setStatus("当前网络连接不到 Puter。普通摸摸、喂饭可以继续用。");
       }
@@ -94,7 +102,7 @@
     enable.disabled = true;
     try {
       await window.puter.auth.signIn({ attempt_temp_user_creation: true });
-      if (dialog.open) setStatus(nativeRecognition ? "AI 问答已连接，可以打字或点麦克风说话。" : "AI 问答已连接，点麦克风可使用 Puter 云端听写。");
+      if (dialog.open) setStatus(nativeRecognition ? "AI 联网已连接，可以打字或点麦克风说话。" : "AI 联网已连接，点麦克风可使用 Puter 云端听写。");
     } catch (error) {
       if (dialog.open) setStatus(describeError(error));
     } finally {
@@ -108,7 +116,7 @@
     line.dataset.role = role;
     line.textContent = text;
     log.append(line);
-    if (log.childElementCount > 24) log.firstElementChild.remove();
+    while (log.childElementCount > 24) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
   }
 
@@ -128,10 +136,10 @@
     if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
       const phrase = new SpeechSynthesisUtterance(text);
       phrase.lang = "zh-CN";
-      phrase.rate = 0.94;
-      phrase.pitch = 1.08;
+      phrase.rate = 0.88;
+      phrase.pitch = 1.22;
       const voices = speechSynthesis.getVoices().filter((voice) => /^zh[-_]cn$/i.test(voice.lang));
-      const voice = voices.find((item) => item.localService) || voices[0];
+      const voice = voices.find((item) => /tingting|meijia|婷婷|美佳/i.test(item.name)) || voices.find((item) => item.localService) || voices[0];
       if (voice) phrase.voice = voice;
       phrase.onerror = (event) => {
         if (dialog.open && playbackVersion === version && !["canceled", "interrupted"].includes(event.error)) {
@@ -142,7 +150,7 @@
       return;
     }
     if (!signedIn()) {
-      setStatus("系统朗读不可用，可启用 AI 问答后使用云端朗读。");
+      setStatus("系统朗读不可用，可启用 AI 联网后使用云端朗读。");
       return;
     }
     try {
@@ -161,11 +169,38 @@
 
   replay.addEventListener("click", () => speak(latestReply));
 
-  function reply(text) {
-    latestReply = text;
-    bubble(text, "cat");
+  function reply(text, sources = []) {
+    latestReply = text.replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/[*#`]/g, "").trim();
+    bubble(latestReply, "cat");
+    const seen = new Set();
+    for (const source of sources) {
+      let url;
+      try { url = new URL(source.url); } catch { continue; }
+      if (url.protocol !== "https:" || seen.has(url.href) || seen.size >= 5) continue;
+      seen.add(url.href);
+      const anchor = document.createElement("a");
+      anchor.href = url.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.className = "chat-source";
+      anchor.textContent = source.label || url.hostname;
+      log.append(anchor);
+    }
+    log.scrollTop = log.scrollHeight;
     updateControls();
-    if (byId("auto-voice").checked) speak(text);
+    if (byId("auto-voice").checked) speak(latestReply);
+  }
+
+  function answerSources(response) {
+    const annotations = [
+      ...(response?.message?.annotations || []),
+      ...((Array.isArray(response?.message?.content) ? response.message.content : []).flatMap((item) => item.annotations || [])),
+      ...((response?.output || []).flatMap((item) => (item.content || []).flatMap((part) => part.annotations || [])))
+    ];
+    return annotations.filter((item) => item?.type === "url_citation").map((item) => {
+      const citation = item.url_citation || item;
+      return { url: citation.url, label: citation.title };
+    });
   }
 
   function localReply(question) {
@@ -173,7 +208,13 @@
     const command = question
       .replace(/[\s，。,.！!？?、]/g, "")
       .replace(/^\s*(请帮我|帮我|麻烦你|请)/, "");
-    const plain = command.replace(name, "").replace(/^(给你|给它|给小猫|给)/, "").replace(/(吧|啦|了|呀|哦)$/, "");
+    const plain = command.replace(name, "").replace(/^(?:你好|嗨|喂)(?=.)/, "").replace(/^(给你|给它|给小猫|给(?!我))/, "").replace(/(吧|啦|了|呀|哦)$/, "");
+    if (/^(?:(?:你能|可不可以|能不能|给我|帮我|请你|请))*(?:再)?(?:讲|说|来)(?:我|个|一个|一则|一段)*(?:小|冷)?笑话(?:听听|吗)?$/.test(plain)) {
+      const joke = jokes[jokeIndex];
+      jokeIndex = (jokeIndex + 1) % jokes.length;
+      return joke;
+    }
+    if (/^(?:你好|嗨|在吗|在不在)$/.test(plain)) return "喵～我在这儿呢。想摸摸我，还是想和我说说话？";
     if (/^(喂饭|开饭|吃饭|喂食|喂零食|喂你|喂|喂吃饭|喂吃零食|吃零食|给吃的|喂你吃饭|喂它吃饭)$/.test(plain)) return care("feed");
     if (/^(摸摸|摸头|摸摸头|摸你|摸摸你|摸摸它|摸它|撸猫)$/.test(plain)) return care("pet");
     if (/^(陪玩|陪你玩|陪它玩|玩一会儿?|一起玩)$/.test(plain)) return care("play");
@@ -190,37 +231,44 @@
     if (local) {
       input.value = "";
       bubble(text, "you");
-      setStatus("已识别桌宠指令。");
+      setStatus("可以继续说话。");
       reply(local);
-      return;
-    }
-    if (!signedIn()) {
-      input.value = text;
-      setStatus(`点「启用 AI 问答」后可以发这条问题。 ${providerNote}`);
       return;
     }
     input.value = "";
     bubble(text, "you");
     const request = new AbortController();
     pending = request;
-    const timer = setTimeout(() => request.abort(new DOMException("Timed out", "TimeoutError")), 25000);
+    const timer = setTimeout(() => request.abort(new DOMException("Timed out", "TimeoutError")), 40000);
     updateControls();
-    setStatus("糯米在想……");
+    setStatus(`${state.name}在查……`);
     try {
+      const direct = await petLookup.check(text, request.signal);
+      if (!dialog.open || request.signal.aborted) return;
+      if (direct) {
+        setStatus("可以继续说话。");
+        reply(direct.text, direct.sources);
+        return;
+      }
+      if (!signedIn()) {
+        input.value = text;
+        setStatus(`点「启用 AI 联网」，授权后可继续发送这道问题。 ${providerNote}`);
+        return;
+      }
       const user = { role: "user", content: text };
       const response = await window.puter.ai.chat([
-        { role: "system", content: "你是小橘猫糯米。按用户使用的语言回答，语气温暖，回答简洁，方便朗读。认真回答问题，不确定就说明。你不能控制设备或修改宠物数据，请勿声称已经执行了操作。" },
+        { role: "system", content: "你是软糯的小橘猫糯米。用用户的语言回答，语气轻柔，偶尔说喵。先给结论，再用一两句补充，适合朗读。涉及实时和可验证的信息时使用联网搜索，优先官方和原始来源。找不到可靠信息就如实说。你只能使用公开搜索，无法读到用户设备、已登录应用、私有仓库或聊天记录。不得声称读取了这些数据或执行了设备操作。" },
         ...history,
         user
-      ], false, { model: "qwen/qwen3-30b-a3b-instruct-2507", normalize: true, max_tokens: 300, signal: request.signal });
+      ], false, { model: "openai/gpt-6-luna", tools: [{ type: "web_search" }], normalize: true, max_tokens: 1250, signal: request.signal });
       if (!dialog.open || request.signal.aborted) return;
       const content = response?.message?.content;
       const raw = typeof content === "string" ? content : content?.filter?.((part) => part.type === "text").map((part) => part.text).join("");
-      const answer = raw?.trim();
+      const answer = (raw || response?.output_text)?.trim();
       if (!answer) throw new Error("empty answer");
       history = [...history, user, { role: "assistant", content: answer }].slice(-8);
       setStatus("可以继续说话。");
-      reply(answer);
+      reply(answer, answerSources(response));
     } catch (error) {
       if (!dialog.open || request.signal.reason?.name === "AbortError") return;
       input.value ||= text;
@@ -236,6 +284,10 @@
     event.preventDefault();
     submit(input.value);
   });
+
+  for (const sample of document.querySelectorAll("[data-question]")) {
+    sample.addEventListener("click", () => submit(sample.dataset.question));
+  }
 
   function disposeMic(session) {
     clearTimeout(session.timer);
@@ -353,7 +405,7 @@
   byId("open-chat").addEventListener("click", () => {
     byId("chat-title").textContent = `和${state.name}说话`;
     dialog.showModal();
-    setStatus(nativeRecognition ? providerNote : "可以键盘输入，或连接 Puter 后使用云端听写。");
+    setStatus(nativeRecognition ? "可以直接查天气和公开 GitHub。其他问题可启用 AI 联网。" : "可以键盘输入，或连接 Puter 后使用云端听写。");
     updateControls();
     loadSDK().then(updateControls).catch(() => {});
   });

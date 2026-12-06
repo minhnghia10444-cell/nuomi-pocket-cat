@@ -11,9 +11,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="pet.js?v=3"></script>
-  <script defer src="voice.js?v=3"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="pet-state.js?v=5"></script>
+  <script defer src="pet.js?v=5"></script>
+  <script defer src="sync.js?v=5"></script>
+  <script defer src="lookup.js?v=5"></script>
+  <script defer src="voice.js?v=5"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -64,11 +67,14 @@
     </section>
 
     <div class="voice-bar">
-      <button class="talk-button" type="button" id="open-chat"><svg aria-hidden="true"><use href="#mic"/></svg>和糯米说话</button>
+      <button class="talk-button" type="button" id="open-chat"><svg aria-hidden="true"><use href="#mic"/></svg><span id="talk-label">和糯米说话</span></button>
       <p id="focus-note" class="focus-note" role="status" hidden></p>
     </div>
 
-    <button class="install plain-button" type="button" id="open-install"><svg aria-hidden="true"><use href="#phone"/></svg>添加到主屏幕</button>
+    <div class="device-actions">
+      <button class="plain-button" type="button" id="open-sync">跨设备同步</button>
+      <button class="install plain-button" type="button" id="open-install"><svg aria-hidden="true"><use href="#phone"/></svg>添加到主屏幕</button>
+    </div>
     <p id="storage-note" class="storage-note" hidden>这个浏览器暂时无法保存进度。</p>
   </main>
 
@@ -87,13 +93,35 @@
     <button type="button" class="primary" data-close>知道了</button>
   </dialog>
 
+  <dialog id="sync-dialog" aria-labelledby="sync-title">
+    <h2 id="sync-title">在另一台设备继续养</h2>
+    <p>在原设备上创建同步链接，发给自己的手机或电脑。打开链接后，点「在这台设备继续养」。</p>
+    <p id="sync-status" class="chat-status" role="status">同步链接是你的小窝钥匙，请只留给自己。</p>
+    <div id="sync-paste">
+      <label for="sync-pasted">已有同步链接？</label>
+      <input id="sync-pasted" type="url" placeholder="在这里粘贴链接" autocomplete="off">
+      <button class="sync-copy" type="button" id="sync-paste-button">连接这台设备</button>
+    </div>
+    <div id="sync-address" hidden>
+      <label for="sync-link">我的同步链接</label>
+      <input id="sync-link" type="url" readonly>
+      <button class="sync-copy" type="button" id="sync-copy">复制链接</button>
+    </div>
+    <div class="dialog-buttons"><button type="button" data-close>关闭</button><button class="primary" type="button" id="sync-create">创建同步链接</button><button class="primary" type="button" id="sync-join" hidden>在这台设备继续养</button></div>
+  </dialog>
+
   <dialog id="chat-dialog" class="chat-dialog" aria-labelledby="chat-title">
     <div class="chat-heading">
       <h2 id="chat-title">和糯米说话</h2>
       <button class="plain-button" type="button" data-close>关闭</button>
     </div>
     <div class="chat-log" id="chat-log" role="log" aria-label="对话记录" aria-relevant="additions text">
-      <p class="chat-bubble" data-role="cat">喵！可以说「给糯米喂饭」，也可以问我问题。</p>
+      <p class="chat-bubble" data-role="cat">喵～可以给我喂饭，也可以问我问题。</p>
+    </div>
+    <div class="chat-samples" aria-label="试着问糯米">
+      <button type="button" data-question="今天的天气怎么样？">今天天气</button>
+      <button type="button" data-question="Codex 是什么？">Codex 是什么</button>
+      <button type="button" data-question="讲个笑话">讲个笑话</button>
     </div>
     <form id="chat-form" class="chat-form">
       <label class="sr-only" for="chat-input">想对糯米说的话</label>
@@ -102,12 +130,12 @@
       <button type="submit" class="primary" id="chat-send">发送</button>
     </form>
     <div class="chat-tools">
-      <button type="button" id="enable-ai">启用 AI 问答</button>
+      <button type="button" id="enable-ai">启用 AI 联网</button>
       <button type="button" id="replay-voice" disabled><svg aria-hidden="true"><use href="#speaker"/></svg>朗读回复</button>
       <label class="reading-toggle"><input id="auto-voice" type="checkbox" checked>自动朗读</label>
       <label class="reading-toggle" id="cloud-asr-option" hidden><input id="cloud-asr" type="checkbox">云端听写</label>
     </div>
-    <p class="chat-status" id="chat-status" role="status">AI 问答由 Puter 提供，按访客本人的账户用量计算。</p>
+    <p class="chat-status" id="chat-status" role="status">天气和公开资料可以直接查。更广泛的问题可启用 AI 联网。</p>
     <audio id="voice-audio" controls hidden></audio>
   </dialog>
 </body>

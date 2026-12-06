@@ -1,8 +1,7 @@
 "use strict";
 
 const storageKey = "nuomi-pet-v1";
-const statNames = ["hunger", "mood", "energy"];
-const defaults = { name: "糯米", hunger: 74, mood: 78, energy: 82, sleeping: false };
+const statNames = petModel.stats;
 const byId = (id) => document.getElementById(id);
 const room = document.querySelector(".room");
 const cat = byId("pet-cat");
@@ -14,34 +13,12 @@ let animationTimer;
 let messageTimer;
 let state = readState();
 
-function clamp(value) {
-  return Math.min(100, Math.max(0, value));
-}
-
 function readState() {
-  const now = Date.now();
-  const saved = { ...defaults, updatedAt: now };
   try {
-    const raw = JSON.parse(localStorage.getItem(storageKey));
-    if (!raw || typeof raw !== "object") return saved;
-    if (typeof raw.name === "string" && raw.name.trim()) saved.name = raw.name.trim().slice(0, 12);
-    for (const stat of statNames) {
-      if (Number.isFinite(raw[stat])) saved[stat] = clamp(raw[stat]);
-    }
-    saved.sleeping = raw.sleeping === true;
-    if (Number.isFinite(raw.updatedAt)) saved.updatedAt = Math.min(now, raw.updatedAt);
+    return petModel.read(JSON.parse(localStorage.getItem(storageKey)));
   } catch {
-    storageNote.hidden = !storageUnavailable();
-  }
-  return saved;
-}
-
-function storageUnavailable() {
-  try {
-    localStorage.getItem(storageKey);
-    return false;
-  } catch {
-    return true;
+    storageNote.hidden = false;
+    return petModel.read(null);
   }
 }
 
@@ -54,15 +31,6 @@ function save() {
   }
 }
 
-function passTime() {
-  const now = Date.now();
-  const hours = Math.max(0, now - state.updatedAt) / 3600000;
-  state.hunger = clamp(state.hunger - Math.min(hours * 2.5, 30));
-  state.mood = clamp(state.mood - Math.min(hours * 1.7, 24));
-  state.energy = clamp(state.energy + (state.sleeping ? hours * 32 : -Math.min(hours * 1.2, 18)));
-  state.updatedAt = now;
-}
-
 function statusText() {
   if (state.sleeping) return "打盹中";
   if (state.hunger < 35) return "有点饿了";
@@ -72,6 +40,7 @@ function statusText() {
 
 function render() {
   byId("pet-name").textContent = state.name;
+  byId("talk-label").textContent = `和${state.name}说话`;
   byId("pet-status").textContent = statusText();
   cat.setAttribute("aria-label", `摸摸${state.name}`);
   room.dataset.sleeping = String(state.sleeping);
@@ -104,45 +73,25 @@ function respond(text, emoji, motion) {
   return text;
 }
 
-function care(action) {
-  passTime();
-  if (state.sleeping && action !== "nap" && action !== "pet") {
-    return respond("小猫在睡觉，先叫醒它吧", "💤");
-  }
-
-  switch (action) {
-    case "pet":
-      state.mood = clamp(state.mood + 5);
-      respond(state.sleeping ? "小猫在梦里打呼噜" : "呼噜呼噜……还想再摸一下", "♡", state.sleeping ? "" : "pet");
-      break;
-    case "feed":
-      if (state.hunger >= 95) {
-        return respond("肚子已经饱饱的啦", "♡");
-      }
-      state.hunger = clamp(state.hunger + 17);
-      state.mood = clamp(state.mood + 3);
-      respond("嚼嚼嚼……好吃！", "🐟", "feed");
-      break;
-    case "play":
-      if (state.energy < 14) {
-        return respond("有点累啦，等我睡一会儿", "💤");
-      }
-      state.energy = clamp(state.energy - 10);
-      state.hunger = clamp(state.hunger - 5);
-      state.mood = clamp(state.mood + 12);
-      respond("扑到啦！再来一次", "✦", "play");
-      break;
-    case "nap":
-      state.sleeping = !state.sleeping;
-      if (state.sleeping) state.energy = clamp(state.energy + 10);
-      respond(state.sleeping ? "蜷成一团，晚安喵" : "伸个懒腰，醒啦！", state.sleeping ? "💤" : "☀");
-      break;
-    default:
-      return;
-  }
-  render();
+function commitCare(action, name) {
+  const operation = { action, name, at: Date.now() };
+  const feedback = petModel.apply(state, operation);
   save();
-  return message.textContent;
+  render();
+  window.dispatchEvent(new CustomEvent("pet-operation", { detail: operation }));
+  return respond(...feedback);
+}
+
+function care(action) {
+  const operation = action === "nap" ? (state.sleeping ? "wake" : "sleep") : action;
+  return commitCare(operation);
+}
+
+function acceptSyncedPet(snapshot, pending) {
+  state = petModel.read(snapshot);
+  for (const operation of pending) petModel.apply(state, operation);
+  refresh();
+  save();
 }
 
 cat.addEventListener("click", () => care("pet"));
@@ -167,11 +116,8 @@ byId("rename-form").addEventListener("submit", (event) => {
     input.reportValidity();
     return;
   }
-  state.name = name;
-  save();
-  render();
+  commitCare("rename", name);
   renameDialog.close();
-  respond(`喵！我叫${name}`, "♡");
 });
 
 const install = byId("open-install");
@@ -223,7 +169,7 @@ focusButton.addEventListener("click", () => {
 });
 
 function refresh() {
-  passTime();
+  petModel.advance(state);
   render();
 }
 

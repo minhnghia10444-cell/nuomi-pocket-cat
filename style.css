@@ -137,7 +137,7 @@ progress::-moz-progress-bar { border-radius: 999px; background: var(--fill); }
 [data-care="play"] .action-icon { color: #526d4f; background: #e5eddc; }
 [data-care="nap"] .action-icon { color: #645b88; background: #ede6f3; }
 [data-care="nap"][aria-pressed="true"] { border-color: #9b86a7; background: #f2e9f5; }
-.install { display: flex; margin: 5px auto 0; }
+.device-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 6px; margin-top: 5px; }
 .install[hidden] { display: none; }
 .storage-note { margin: 4px 0; text-align: center; font-size: .875rem; }
 .voice-bar { display: grid; justify-items: center; margin-top: 11px; }
@@ -153,7 +153,7 @@ progress::-moz-progress-bar { border-radius: 999px; background: var(--fill); }
 .immersive .cat { max-width: 410px; }
 .immersive .room .sparkles span { animation: glimmer 5s ease-in-out infinite; }
 .immersive .room .sparkles span:nth-child(2n) { animation-delay: -2s; }
-.immersive #open-install, .immersive #open-rename, .immersive .meters { display: none; }
+.immersive .device-actions, .immersive #open-rename, .immersive .meters { display: none; }
 .immersive .care { margin-top: 0; }
 @keyframes glimmer { 50% { opacity: .35; transform: translateY(-8px); } }
 
@@ -209,3 +209,11 @@ dialog .primary { background: #95503a; color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .cat img, .reaction.active, .immersive .room .sparkles span { animation: none !important; }
 }
+
+#sync-address, #sync-paste { margin-top: 12px; }
+#sync-link { font-size: .875rem; }
+#sync-dialog p { margin: 0 0 10px; }
+.sync-copy { margin-top: 8px; }
+.chat-samples { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-samples button { min-height: 34px; padding: 3px 10px; font-size: .875rem; }
+.chat-source { display: block; width: fit-content; color: #70402e; font-size: .875rem; overflow-wrap: anywhere; }
