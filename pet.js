@@ -101,13 +101,13 @@ function respond(text, emoji, motion) {
     delete cat.dataset.motion;
     reaction.classList.remove("active");
   }, 1200);
+  return text;
 }
 
 function care(action) {
   passTime();
   if (state.sleeping && action !== "nap" && action !== "pet") {
-    respond("小猫在睡觉，先叫醒它吧", "💤");
-    return;
+    return respond("小猫在睡觉，先叫醒它吧", "💤");
   }
 
   switch (action) {
@@ -117,8 +117,7 @@ function care(action) {
       break;
     case "feed":
       if (state.hunger >= 95) {
-        respond("肚子已经饱饱的啦", "♡");
-        return;
+        return respond("肚子已经饱饱的啦", "♡");
       }
       state.hunger = clamp(state.hunger + 17);
       state.mood = clamp(state.mood + 3);
@@ -126,8 +125,7 @@ function care(action) {
       break;
     case "play":
       if (state.energy < 14) {
-        respond("有点累啦，等我睡一会儿", "💤");
-        return;
+        return respond("有点累啦，等我睡一会儿", "💤");
       }
       state.energy = clamp(state.energy - 10);
       state.hunger = clamp(state.hunger - 5);
@@ -144,6 +142,7 @@ function care(action) {
   }
   render();
   save();
+  return message.textContent;
 }
 
 cat.addEventListener("click", () => care("pet"));
@@ -182,6 +181,47 @@ for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog").close());
 }
 
+const focusButton = byId("toggle-focus");
+const focusNote = byId("focus-note");
+let wakeLock;
+
+async function keepScreenOn() {
+  if (focusButton.getAttribute("aria-pressed") !== "true" || document.hidden || wakeLock) return;
+  focusNote.hidden = false;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (focusButton.getAttribute("aria-pressed") !== "true" || document.hidden || wakeLock) {
+      await lock.release();
+      return;
+    }
+    wakeLock = lock;
+    focusNote.textContent = "陪伴模式已保持屏幕常亮";
+    lock.addEventListener("release", () => {
+      if (wakeLock !== lock) return;
+      wakeLock = undefined;
+      focusNote.textContent = "当前由系统管理屏幕亮度";
+    }, { once: true });
+  } catch {
+    focusNote.textContent = "当前由系统管理屏幕亮度";
+  }
+}
+
+focusButton.addEventListener("click", () => {
+  const active = focusButton.getAttribute("aria-pressed") !== "true";
+  focusButton.setAttribute("aria-pressed", String(active));
+  focusButton.querySelector("span").textContent = active ? "退出沉浸" : "沉浸模式";
+  document.body.classList.toggle("immersive", active);
+  if (active) {
+    window.scrollTo(0, 0);
+    keepScreenOn();
+  } else {
+    const lock = wakeLock;
+    wakeLock = undefined;
+    lock?.release().catch(() => {});
+    focusNote.hidden = true;
+  }
+});
+
 function refresh() {
   passTime();
   render();
@@ -192,8 +232,12 @@ message.textContent = restMessage();
 window.addEventListener("pageshow", refresh);
 window.addEventListener("pagehide", save);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refresh();
-  else save();
+  if (document.visibilityState === "visible") {
+    refresh();
+    keepScreenOn();
+  } else {
+    save();
+  }
 });
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey) {

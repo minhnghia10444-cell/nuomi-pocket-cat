@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f9f1e7">
-  <meta name="description" content="一只住在 iPhone 主屏幕里的小橘猫。">
+  <meta name="description" content="能陪你待着、吃饭和说话的小橘猫。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="糯米小窝">
   <title>糯米小窝</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="pet.js"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script defer src="pet.js?v=3"></script>
+  <script defer src="voice.js?v=3"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -23,12 +24,18 @@
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/><path d="M16.5 3.5v4m-2-2h4m1.5 3v3m-1.5-1.5h3"/></symbol>
     <symbol id="wand" viewBox="0 0 24 24"><path d="m4 20 10-10m-5 1 4 4m5-13v6m-3-3h6m-3 9v4m-2-2h4M7 3v4M5 5h4"/></symbol>
     <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8v6m-3-3h6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
   </svg>
 
   <main class="nest">
     <header class="topbar">
       <div class="brand"><span class="brand-icon"><svg><use href="#paw"/></svg></span><h1>糯米小窝</h1></div>
-      <button class="plain-button" type="button" id="open-rename"><svg aria-hidden="true"><use href="#edit"/></svg>改名字</button>
+      <div class="top-actions">
+        <button class="plain-button" type="button" id="open-rename" aria-label="改名字"><svg aria-hidden="true"><use href="#edit"/></svg></button>
+        <button class="plain-button" type="button" id="toggle-focus" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg><span>沉浸模式</span></button>
+      </div>
     </header>
 
     <section class="room" aria-label="宠物小窝">
@@ -50,11 +57,16 @@
         <div class="meter energy"><span id="energy-label"><svg aria-hidden="true"><use href="#moon"/></svg>精力</span><progress id="energy" max="100" value="82" aria-labelledby="energy-label"></progress></div>
       </div>
       <div class="actions">
-        <button type="button" data-care="feed"><span class="action-icon"><svg aria-hidden="true"><use href="#bowl"/></svg></span>喂零食</button>
+        <button type="button" data-care="feed"><span class="action-icon"><svg aria-hidden="true"><use href="#bowl"/></svg></span>喂饭</button>
         <button type="button" data-care="play"><span class="action-icon"><svg aria-hidden="true"><use href="#wand"/></svg></span>陪它玩</button>
         <button type="button" data-care="nap" aria-pressed="false"><span class="action-icon"><svg aria-hidden="true"><use href="#moon"/></svg></span><span id="nap-label">睡一会</span></button>
       </div>
     </section>
+
+    <div class="voice-bar">
+      <button class="talk-button" type="button" id="open-chat"><svg aria-hidden="true"><use href="#mic"/></svg>和糯米说话</button>
+      <p id="focus-note" class="focus-note" role="status" hidden></p>
+    </div>
 
     <button class="install plain-button" type="button" id="open-install"><svg aria-hidden="true"><use href="#phone"/></svg>添加到主屏幕</button>
     <p id="storage-note" class="storage-note" hidden>这个浏览器暂时无法保存进度。</p>
@@ -73,6 +85,30 @@
     <h2 id="install-title">把小猫带到主屏幕</h2>
     <ol><li>在 iPhone 上用 Safari 打开这个网址。</li><li>点「共享」，再点「添加到主屏幕」。</li><li>如果看到「作为网页 App 打开」，打开它，然后点「添加」。</li></ol>
     <button type="button" class="primary" data-close>知道了</button>
+  </dialog>
+
+  <dialog id="chat-dialog" class="chat-dialog" aria-labelledby="chat-title">
+    <div class="chat-heading">
+      <h2 id="chat-title">和糯米说话</h2>
+      <button class="plain-button" type="button" data-close>关闭</button>
+    </div>
+    <div class="chat-log" id="chat-log" role="log" aria-label="对话记录" aria-relevant="additions text">
+      <p class="chat-bubble" data-role="cat">喵！可以说「给糯米喂饭」，也可以问我问题。</p>
+    </div>
+    <form id="chat-form" class="chat-form">
+      <label class="sr-only" for="chat-input">想对糯米说的话</label>
+      <input id="chat-input" maxlength="500" placeholder="对糯米说…" autocomplete="off" enterkeyhint="send">
+      <button type="button" id="chat-mic" aria-label="开始听你说话" aria-pressed="false"><svg aria-hidden="true"><use href="#mic"/></svg></button>
+      <button type="submit" class="primary" id="chat-send">发送</button>
+    </form>
+    <div class="chat-tools">
+      <button type="button" id="enable-ai">启用 AI 问答</button>
+      <button type="button" id="replay-voice" disabled><svg aria-hidden="true"><use href="#speaker"/></svg>朗读回复</button>
+      <label class="reading-toggle"><input id="auto-voice" type="checkbox" checked>自动朗读</label>
+      <label class="reading-toggle" id="cloud-asr-option" hidden><input id="cloud-asr" type="checkbox">云端听写</label>
+    </div>
+    <p class="chat-status" id="chat-status" role="status">AI 问答由 Puter 提供，按访客本人的账户用量计算。</p>
+    <audio id="voice-audio" controls hidden></audio>
   </dialog>
 </body>
 </html>
