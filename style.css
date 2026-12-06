@@ -217,3 +217,25 @@ dialog .primary { background: #95503a; color: #fff; }
 .chat-samples { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat-samples button { min-height: 34px; padding: 3px 10px; font-size: .875rem; }
 .chat-source { display: block; width: fit-content; color: #70402e; font-size: .875rem; overflow-wrap: anywhere; }
+
+.floating-pet {
+  position: fixed; z-index: 3;
+  right: max(15px, env(safe-area-inset-right));
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+  width: 57px; height: 57px; display: grid; place-items: center;
+  padding: 0; border: 1px solid #f2c6a0; border-radius: 48% 48% 47% 47%;
+  background: #fff5e8; box-shadow: 0 5px 19px #88492640;
+  touch-action: none; -webkit-touch-callout: none; user-select: none; cursor: grab;
+}
+.floating-pet img {
+  width: 50px; height: 50px; object-fit: contain;
+  pointer-events: none; animation: float-pet 3.5s ease-in-out infinite;
+}
+.floating-pet[data-dragging] { scale: 1; cursor: grabbing; }
+.floating-pet[data-dragging] img { animation: none; }
+@keyframes float-pet { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .floating-pet img { animation: none; } }
+.provider-links { display: flex; gap: 8px 14px; flex-wrap: wrap; margin: 4px 0 13px; font-size: .875rem; }
+.provider-links a { color: #793d2d; text-underline-offset: 2px; }
+#voice-choice { max-width: 100%; font: inherit; min-height: 44px; border: 1px solid #d4ac95; border-radius: 10px; background: white; color: inherit; padding: 5px 9px; }
+#doubao-status { margin: 8px 0 0; }

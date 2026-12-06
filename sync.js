@@ -1,6 +1,6 @@
 "use strict";
 
-(() => {
+const petConnection = (() => {
   const panel = byId("sync-dialog");
   const status = byId("sync-status");
   const link = byId("sync-link");
@@ -10,7 +10,8 @@
   const secretKey = "nuomi-sync-key";
   const pendingPrefix = "nuomi-sync-operation:";
   const siteOrigin = "https://nuomi-pocket-cat.branchingburr32.chatgpt.site";
-  const endpoint = new URL("/api/pet", location.hostname === new URL(siteOrigin).hostname ? location.origin : siteOrigin);
+  const apiOrigin = location.origin === siteOrigin ? location.origin : siteOrigin;
+  const endpoint = new URL("/api/pet", apiOrigin);
   const tokenPattern = /^[a-f0-9]{64}$/;
   let key;
   try { key = localStorage.getItem(secretKey); } catch {}
@@ -107,13 +108,29 @@
     setStatus("已连接。这只糯米可以在两台设备上继续养。");
   }
 
+  let connecting;
+  function ensure() {
+    if (key) return Promise.resolve();
+    if (connecting) return connecting;
+    const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (value) => value.toString(16).padStart(2, "0")).join("");
+    connecting = call(secret, "PUT", { state }).then((result) => connect(secret, result))
+      .finally(() => { connecting = undefined; });
+    return connecting;
+  }
+
+  function authorized(options) {
+    return fetch(new URL("/api/doubao", apiOrigin), {
+      ...options,
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${key}`, ...(options?.body ? { "Content-Type": "application/json" } : {}) }
+    });
+  }
+
   create.addEventListener("click", async () => {
     create.disabled = true;
     setStatus("正在创建同步链接……");
     try {
-      const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (value) => value.toString(16).padStart(2, "0")).join("");
-      const result = await call(secret, "PUT", { state });
-      connect(secret, result);
+      await ensure();
     } catch {
       setStatus("暂时无法建立同步，请稍后点「创建同步链接」重试。");
     } finally {
@@ -188,4 +205,5 @@
   } else {
     synchronize();
   }
+  return { has: () => Boolean(key), ensure, authorized };
 })();

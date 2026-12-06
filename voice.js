@@ -10,13 +10,16 @@
   const send = byId("chat-send");
   const enable = byId("enable-ai");
   const replay = byId("replay-voice");
-  const cloudChoice = byId("cloud-asr-option");
-  const cloud = byId("cloud-asr");
+  const settings = byId("doubao-dialog");
+  const setupStatus = byId("doubao-status");
+  const voiceChoice = byId("voice-choice");
+  const voicePreference = "nuomi-voice-choice";
   const audio = byId("voice-audio");
   const nativeRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-  const providerNote = "AI 联网由 Puter 提供，用量计入你的 Puter 账户。";
-  let sdkPromise;
+  let configured = { ark: false, voice: false };
+  let voices = [];
+  let voiceJob;
+  let cachedSpeech;
   let activeMic;
   let pending;
   let latestReply = "";
@@ -35,79 +38,116 @@
     status.textContent = text;
   }
 
-  function signedIn() {
-    return Boolean(window.puter?.auth?.isSignedIn());
-  }
-
   function updateControls() {
-    const connected = signedIn();
-    enable.textContent = connected ? "AI 联网已连接" : "启用 AI 联网";
-    enable.disabled = connected;
-    cloudChoice.hidden = !connected || !canRecord;
-    cloud.disabled = !nativeRecognition;
-    if (!nativeRecognition) cloud.checked = true;
-    mic.disabled = Boolean(pending) || (!nativeRecognition && !(canRecord && connected));
+    enable.textContent = configured.ark ? "豆包设置" : "连接豆包";
+    mic.disabled = Boolean(pending) || !nativeRecognition;
     mic.setAttribute("aria-pressed", String(Boolean(activeMic)));
-    mic.setAttribute("aria-label", activeMic ? "结束录音" : "开始听你说话");
+    mic.setAttribute("aria-label", activeMic ? "结束听写" : "开始听你说话");
     send.disabled = Boolean(pending || activeMic);
     replay.disabled = !latestReply || Boolean(activeMic);
+    byId("disconnect-doubao").hidden = !configured.ark && !configured.voice;
   }
 
-  function loadSDK() {
-    if (window.puter) return Promise.resolve(window.puter);
-    if (sdkPromise) return sdkPromise;
-    sdkPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://js.puter.com/v2/";
-      script.async = true;
-      const timer = setTimeout(() => finish(false), 8000);
-      function finish(ok) {
-        clearTimeout(timer);
-        script.onload = script.onerror = null;
-        if (ok && window.puter) {
-          resolve(window.puter);
-        } else {
-          script.remove();
-          sdkPromise = undefined;
-          reject(new Error("Puter unavailable"));
-        }
-      }
-      script.onload = () => finish(true);
-      script.onerror = () => finish(false);
-      document.head.append(script);
-    });
-    return sdkPromise;
+  function errorText(error) {
+    return ({
+      ark_setup: "点「连接豆包」保存密钥后，就能继续问我。",
+      invalid_key: "请核对复制的是完整密钥。",
+      key_rejected: "豆包没有接受这把密钥，请到「豆包设置」更新。",
+      ark_service: "请在火山方舟开通豆包模型和「豆包搜索 Custom 版」，再试一次。",
+      quota: "豆包暂时没有可用额度，或问得太快了。稍后再试。",
+      no_answer: "豆包这次没有返回回答，可以换个问法。",
+      TimeoutError: "豆包这次找得有点久，稍后可以再问我。",
+      timeout: "豆包这次找得有点久，稍后可以再问我。"
+    })[error.message] || "这次没连上豆包，稍后再试。";
   }
 
-  function describeError(error) {
-    const code = error?.error?.code || error?.code || error?.error || error?.name;
-    if (code === "popup_blocked" || code === "auth_window_closed") return "授权窗口未完成。请在 Safari 打开本页，再点启用 AI 联网。";
-    if (code === "NotAllowedError") return "浏览器未授权麦克风。你可以在 Safari 设置中授权，或用键盘输入。";
-    if (code === "TimeoutError") return "这次回复等得有点久，可以再试一次。";
-    if (code === "insufficient_funds" || code === "usage_limit_exceeded") return "Puter 用量不足。普通摸摸、喂饭可以继续用。";
-    return "这次没连上语音或问答服务，稍后再试。";
+  async function provider(options) {
+    const result = await petConnection.authorized(options);
+    if (!result.ok) {
+      const body = await result.json().catch(() => ({}));
+      throw new Error(body.error || "upstream");
+    }
+    return result;
   }
+
+  async function loadConfig() {
+    if (petConnection.has()) {
+      const result = await provider({ signal: AbortSignal.timeout(7000) });
+      configured = await result.json();
+    }
+    updateControls();
+  }
+
+  function refreshVoices() {
+    const speech = window.speechSynthesis;
+    voices = speech ? speech.getVoices().filter((item) => /^zh(?:[-_]|$)/i.test(item.lang)) : [];
+    voiceChoice.length = 1;
+    for (const item of voices) voiceChoice.add(new Option(item.name, item.voiceURI));
+    let saved = "";
+    try { saved = localStorage.getItem(voicePreference); } catch {}
+    if (voices.some((item) => item.voiceURI === saved)) voiceChoice.value = saved;
+  }
+
+  voiceChoice.addEventListener("change", () => {
+    try { localStorage.setItem(voicePreference, voiceChoice.value); } catch {}
+    cachedSpeech = undefined;
+  });
+  window.speechSynthesis?.addEventListener("voiceschanged", refreshVoices);
 
   enable.addEventListener("click", async () => {
-    if (!window.puter) {
-      setStatus("正在加载，稍后再点一次启用。");
-      try {
-        await loadSDK();
-        if (dialog.open) setStatus("已准备好。请点「启用 AI 联网」打开 Puter 授权。");
-      } catch {
-        if (dialog.open) setStatus("当前网络连接不到 Puter。普通摸摸、喂饭可以继续用。");
-      }
+    stopSpeaking();
+    refreshVoices();
+    settings.showModal();
+    setupStatus.textContent = "";
+    try {
+      await loadConfig();
+      if (configured.ark) setupStatus.textContent = configured.voice ? "已保存搜索和软糯语音。" : "已保存搜索，朗读使用手机声音。";
+    } catch {
+      setupStatus.textContent = "暂时读不到豆包设置，请稍后重试。";
+    }
+  });
+
+  byId("doubao-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const ark = byId("ark-key");
+    const voice = byId("voice-key");
+    if (!ark.value.trim() && !voice.value.trim()) {
+      setupStatus.textContent = "贴上要保存的密钥。手机声音会在选中时直接保存。";
       return;
     }
-    enable.disabled = true;
+    const save = byId("save-doubao");
+    save.disabled = true;
+    setupStatus.textContent = "正在保存……";
     try {
-      await window.puter.auth.signIn({ attempt_temp_user_creation: true });
-      if (dialog.open) setStatus(nativeRecognition ? "AI 联网已连接，可以打字或点麦克风说话。" : "AI 联网已连接，点麦克风可使用 Puter 云端听写。");
+      await petConnection.ensure();
+      const result = await provider({ method: "PUT", body: JSON.stringify({ ark: ark.value, voice: voice.value }), signal: AbortSignal.timeout(10000) });
+      configured = await result.json();
+      cachedSpeech = undefined;
+      setupStatus.textContent = "保存好了。返回跟糯米说句话，就能试用。";
+      setStatus(configured.ark ? "可以问糯米，让豆包帮忙查资料。" : "已保存豆包语音。");
     } catch (error) {
-      if (dialog.open) setStatus(describeError(error));
+      setupStatus.textContent = errorText(error);
     } finally {
+      ark.value = "";
+      voice.value = "";
+      save.disabled = false;
       updateControls();
     }
+  });
+
+  byId("disconnect-doubao").addEventListener("click", async () => {
+    try {
+      configured = await (await provider({ method: "DELETE", signal: AbortSignal.timeout(7000) })).json();
+      cachedSpeech = undefined;
+      setupStatus.textContent = "已断开豆包。";
+      updateControls();
+    } catch (error) {
+      setupStatus.textContent = errorText(error);
+    }
+  });
+  settings.addEventListener("close", () => {
+    byId("ark-key").value = "";
+    byId("voice-key").value = "";
   });
 
   function bubble(text, role) {
@@ -122,6 +162,7 @@
 
   function stopSpeaking() {
     playbackVersion += 1;
+    voiceJob?.abort();
     window.speechSynthesis?.cancel();
     audio.pause();
     const source = audio.getAttribute("src");
@@ -130,44 +171,63 @@
     audio.hidden = true;
   }
 
+  function phoneVoice(text, version) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      setStatus("这台设备暂时无法朗读，可以看文字回复。");
+      return;
+    }
+    const phrase = new SpeechSynthesisUtterance(text);
+    const voice = voices.find((item) => item.voiceURI === voiceChoice.value)
+      || voices.find((item) => /mei.?jia|美佳|hsiao.?chen|曉臻|晓臻/i.test(item.name))
+      || voices.find((item) => /enhanced|premium|增强|高品质/i.test(item.name))
+      || voices.find((item) => /^zh[-_]CN$/i.test(item.lang)) || voices[0];
+    if (voice) phrase.voice = voice;
+    phrase.lang = voice?.lang || "zh-CN";
+    phrase.rate = 0.91;
+    phrase.pitch = 1.01;
+    phrase.volume = 0.85;
+    phrase.onerror = (event) => {
+      if (dialog.open && playbackVersion === version && !["canceled", "interrupted"].includes(event.error)) {
+        setStatus("系统朗读没有启动，点「朗读回复」可以重试。");
+      }
+    };
+    speechSynthesis.speak(phrase);
+  }
+
   async function speak(text) {
+    if (!text) return;
     stopSpeaking();
     const version = playbackVersion;
-    if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-      const phrase = new SpeechSynthesisUtterance(text);
-      phrase.lang = "zh-CN";
-      phrase.rate = 0.88;
-      phrase.pitch = 1.22;
-      const voices = speechSynthesis.getVoices().filter((voice) => /^zh[-_]cn$/i.test(voice.lang));
-      const voice = voices.find((item) => /tingting|meijia|婷婷|美佳/i.test(item.name)) || voices.find((item) => item.localService) || voices[0];
-      if (voice) phrase.voice = voice;
-      phrase.onerror = (event) => {
-        if (dialog.open && playbackVersion === version && !["canceled", "interrupted"].includes(event.error)) {
-          setStatus("系统朗读没有启动，可以点「朗读回复」重试。");
-        }
-      };
-      speechSynthesis.speak(phrase);
+    if (!configured.voice) {
+      phoneVoice(text, version);
       return;
     }
-    if (!signedIn()) {
-      setStatus("系统朗读不可用，可启用 AI 联网后使用云端朗读。");
-      return;
-    }
+    const job = new AbortController();
+    voiceJob = job;
+    const timer = setTimeout(() => job.abort(), 18000);
     try {
-      const spoken = await window.puter.ai.txt2speech(text, { language: "cmn-CN", voice: "Zhiyu" });
-      if (version !== playbackVersion || !dialog.open) {
-        if (spoken.src.startsWith("blob:")) URL.revokeObjectURL(spoken.src);
-        return;
+      if (cachedSpeech?.text !== text) {
+        const result = await provider({
+          method: "POST", signal: job.signal, body: JSON.stringify({ action: "speak", text: text.slice(0, 1200) })
+        });
+        cachedSpeech = { text, blob: await result.blob() };
       }
-      audio.src = spoken.src;
+      if (version !== playbackVersion || !dialog.open) return;
+      audio.src = URL.createObjectURL(cachedSpeech.blob);
       audio.hidden = false;
-      await audio.play().catch(() => setStatus("点音频下方的播放按钮听糯米朗读。"));
-    } catch (error) {
-      if (dialog.open && playbackVersion === version) setStatus(describeError(error));
+      await audio.play().catch(() => setStatus("点下方的播放键，就能听糯米说。"));
+    } catch {
+      if (version !== playbackVersion || !dialog.open) return;
+      setStatus("豆包语音暂时不可用，先用手机声音读给你。");
+      phoneVoice(text, version);
+    } finally {
+      clearTimeout(timer);
+      if (voiceJob === job) voiceJob = undefined;
     }
   }
 
   replay.addEventListener("click", () => speak(latestReply));
+  byId("preview-voice").addEventListener("click", () => speak("喵，我是糯米。我在这儿呢，想问我点什么呀？"));
 
   function reply(text, sources = []) {
     latestReply = text.replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/[*#`]/g, "").trim();
@@ -189,18 +249,6 @@
     log.scrollTop = log.scrollHeight;
     updateControls();
     if (byId("auto-voice").checked) speak(latestReply);
-  }
-
-  function answerSources(response) {
-    const annotations = [
-      ...(response?.message?.annotations || []),
-      ...((Array.isArray(response?.message?.content) ? response.message.content : []).flatMap((item) => item.annotations || [])),
-      ...((response?.output || []).flatMap((item) => (item.content || []).flatMap((part) => part.annotations || [])))
-    ];
-    return annotations.filter((item) => item?.type === "url_citation").map((item) => {
-      const citation = item.url_citation || item;
-      return { url: citation.url, label: citation.title };
-    });
   }
 
   function localReply(question) {
@@ -243,36 +291,31 @@
     updateControls();
     setStatus(`${state.name}在查……`);
     try {
-      const direct = await petLookup.check(text, request.signal);
-      if (!dialog.open || request.signal.aborted) return;
-      if (direct) {
-        setStatus("可以继续说话。");
-        reply(direct.text, direct.sources);
-        return;
+      if (!configured.ark) {
+        const direct = await petLookup.check(text, request.signal);
+        if (!dialog.open || request.signal.aborted) return;
+        if (direct) {
+          setStatus("可以继续说话。");
+          reply(direct.text, direct.sources);
+          return;
+        }
+        throw new Error("ark_setup");
       }
-      if (!signedIn()) {
-        input.value = text;
-        setStatus(`点「启用 AI 联网」，授权后可继续发送这道问题。 ${providerNote}`);
-        return;
-      }
-      const user = { role: "user", content: text };
-      const response = await window.puter.ai.chat([
-        { role: "system", content: "你是软糯的小橘猫糯米。用用户的语言回答，语气轻柔，偶尔说喵。先给结论，再用一两句补充，适合朗读。涉及实时和可验证的信息时使用联网搜索，优先官方和原始来源。找不到可靠信息就如实说。你只能使用公开搜索，无法读到用户设备、已登录应用、私有仓库或聊天记录。不得声称读取了这些数据或执行了设备操作。" },
-        ...history,
-        user
-      ], false, { model: "openai/gpt-6-luna", tools: [{ type: "web_search" }], normalize: true, max_tokens: 1250, signal: request.signal });
+      setStatus("糯米正在请豆包查资料……");
+      const result = await provider({
+        method: "POST", signal: request.signal,
+        body: JSON.stringify({ question: text, history })
+      });
+      const answer = await result.json();
       if (!dialog.open || request.signal.aborted) return;
-      const content = response?.message?.content;
-      const raw = typeof content === "string" ? content : content?.filter?.((part) => part.type === "text").map((part) => part.text).join("");
-      const answer = (raw || response?.output_text)?.trim();
-      if (!answer) throw new Error("empty answer");
-      history = [...history, user, { role: "assistant", content: answer }].slice(-8);
-      setStatus("可以继续说话。");
-      reply(answer, answerSources(response));
+      if (!answer.text) throw new Error("no_answer");
+      history = [...history, { role: "user", content: text }, { role: "assistant", content: answer.text }].slice(-4);
+      setStatus(answer.searched ? "豆包已查过公开资料。" : "豆包已回复。");
+      reply(answer.text, answer.sources);
     } catch (error) {
       if (!dialog.open || request.signal.reason?.name === "AbortError") return;
       input.value ||= text;
-      setStatus(describeError(request.signal.reason || error));
+      setStatus(errorText(request.signal.reason || error));
     } finally {
       clearTimeout(timer);
       if (pending === request) pending = undefined;
@@ -291,7 +334,6 @@
 
   function disposeMic(session) {
     clearTimeout(session.timer);
-    session.stream?.getTracks().forEach((track) => track.stop());
     if (activeMic === session) activeMic = undefined;
     updateControls();
   }
@@ -319,7 +361,7 @@
       if (activeMic !== session) return;
       disposeMic(session);
       setStatus(event.error === "not-allowed" || event.error === "service-not-allowed"
-        ? "系统听写暂不可用。可以打字，或连接 AI 后试试云端听写。"
+        ? "系统听写暂不可用，可以用键盘上的麦克风，或打字。"
         : "这次没听清。可以再说一次，或用键盘输入。");
     };
     recognition.onend = () => {
@@ -330,62 +372,17 @@
     setStatus("糯米在听。说完后可以点一下麦克风。");
   }
 
-  async function startCloud(session) {
-    setStatus("正在请求麦克风。本次录音会交给 Puter 识别。");
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    session.stream = stream;
-    if (session.cancelled || !dialog.open) {
-      disposeMic(session);
-      return;
-    }
-    const recorder = new MediaRecorder(stream);
-    session.recorder = recorder;
-    const parts = [];
-    recorder.ondataavailable = (event) => {
-      if (event.data.size) parts.push(event.data);
-    };
-    recorder.onerror = () => {
-      if (activeMic !== session) return;
-      disposeMic(session);
-      setStatus("录音没有完成，可以再试一次。");
-    };
-    recorder.onstop = async () => {
-      if (activeMic !== session || session.cancelled) return;
-      clearTimeout(session.timer);
-      stream.getTracks().forEach((track) => track.stop());
-      if (!parts.length) return acceptTranscript(session, "");
-      setStatus("正在识别这段录音……");
-      const audioInput = new Blob(parts, { type: recorder.mimeType || parts[0].type });
-      try {
-        const transcription = await window.puter.ai.speech2txt(audioInput, { language: "zh", response_format: "text" });
-        acceptTranscript(session, typeof transcription === "string" ? transcription : transcription?.text);
-      } catch (error) {
-        if (activeMic !== session) return;
-        disposeMic(session);
-        setStatus(describeError(error));
-      }
-    };
-    recorder.start();
-    session.timer = setTimeout(() => {
-      if (recorder.state === "recording") recorder.stop();
-    }, 12000);
-    setStatus("正在云端听写。说完请点麦克风，最长录制 12 秒。");
-  }
-
   function cancelMic() {
     const session = activeMic;
     if (!session) return;
     session.cancelled = true;
-    if (session.recorder?.state === "recording") session.recorder.stop();
     session.recognition?.abort();
     disposeMic(session);
   }
 
-  mic.addEventListener("click", async () => {
+  mic.addEventListener("click", () => {
     if (activeMic) {
-      if (activeMic.recorder?.state === "recording") activeMic.recorder.stop();
-      else if (activeMic.recognition) activeMic.recognition.stop();
-      else cancelMic();
+      activeMic.recognition.stop();
       return;
     }
     const session = {};
@@ -393,22 +390,26 @@
     stopSpeaking();
     updateControls();
     try {
-      if ((cloud.checked || !nativeRecognition) && signedIn() && canRecord) await startCloud(session);
-      else startNative(session);
+      startNative(session);
     } catch (error) {
       if (activeMic !== session) return;
       disposeMic(session);
-      setStatus(describeError(error));
+      setStatus(error.name === "NotAllowedError" ? "请在 Safari 允许麦克风，或先用键盘输入。" : "这次没能开启麦克风，可以再试一次。");
     }
   });
 
-  byId("open-chat").addEventListener("click", () => {
+  function openChat() {
+    if (dialog.open) return;
     byId("chat-title").textContent = `和${state.name}说话`;
     dialog.showModal();
-    setStatus(nativeRecognition ? "可以直接查天气和公开 GitHub。其他问题可启用 AI 联网。" : "可以键盘输入，或连接 Puter 后使用云端听写。");
+    refreshVoices();
+    setStatus(nativeRecognition ? "点麦克风告诉我你的问题。" : "可以打字，或用键盘上的麦克风。");
     updateControls();
-    loadSDK().then(updateControls).catch(() => {});
-  });
+    loadConfig().catch(() => {});
+  }
+  byId("open-chat").addEventListener("click", openChat);
+  window.addEventListener("hashchange", () => { if (location.hash === "#talk") openChat(); });
+  if (location.hash === "#talk") openChat();
   dialog.addEventListener("close", () => {
     cancelMic();
     pending?.abort();

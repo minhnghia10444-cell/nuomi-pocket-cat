@@ -1,7 +1,7 @@
 "use strict";
 
-const cacheName = "nuomi-nest-v5";
-const assets = ["./", "./style.css?v=5", "./pet-state.js?v=5", "./pet.js?v=5", "./sync.js?v=5", "./lookup.js?v=5", "./voice.js?v=5", "./nuomi.png", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
+const cacheName = "nuomi-nest-v6";
+const assets = ["./", "./style.css?v=6", "./pet-state.js?v=6", "./pet.js?v=6", "./sync.js?v=6", "./lookup.js?v=6", "./voice.js?v=6", "./float.js?v=6", "./nuomi.png", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
 const assetUrls = new Set(assets.map((asset) => new URL(asset, self.registration.scope).href));
 
 self.addEventListener("install", (event) => {

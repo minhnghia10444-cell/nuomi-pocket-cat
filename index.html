@@ -11,12 +11,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=5">
-  <script defer src="pet-state.js?v=5"></script>
-  <script defer src="pet.js?v=5"></script>
-  <script defer src="sync.js?v=5"></script>
-  <script defer src="lookup.js?v=5"></script>
-  <script defer src="voice.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="pet-state.js?v=6"></script>
+  <script defer src="pet.js?v=6"></script>
+  <script defer src="sync.js?v=6"></script>
+  <script defer src="lookup.js?v=6"></script>
+  <script defer src="voice.js?v=6"></script>
+  <script defer src="float.js?v=6"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -78,6 +79,10 @@
     <p id="storage-note" class="storage-note" hidden>这个浏览器暂时无法保存进度。</p>
   </main>
 
+  <button type="button" id="floating-pet" class="floating-pet" aria-label="点一下和糯米说话，可拖动">
+    <img src="nuomi.png" alt="" draggable="false" width="54" height="54">
+  </button>
+
   <dialog id="rename-dialog" aria-labelledby="rename-title">
     <form id="rename-form">
       <h2 id="rename-title">给小猫起名字</h2>
@@ -130,13 +135,33 @@
       <button type="submit" class="primary" id="chat-send">发送</button>
     </form>
     <div class="chat-tools">
-      <button type="button" id="enable-ai">启用 AI 联网</button>
+      <button type="button" id="enable-ai">连接豆包</button>
       <button type="button" id="replay-voice" disabled><svg aria-hidden="true"><use href="#speaker"/></svg>朗读回复</button>
       <label class="reading-toggle"><input id="auto-voice" type="checkbox" checked>自动朗读</label>
-      <label class="reading-toggle" id="cloud-asr-option" hidden><input id="cloud-asr" type="checkbox">云端听写</label>
+      <button type="button" id="preview-voice">试听声音</button>
     </div>
-    <p class="chat-status" id="chat-status" role="status">天气和公开资料可以直接查。更广泛的问题可启用 AI 联网。</p>
+    <p class="chat-status" id="chat-status" role="status">点麦克风说话。联网问答可以接豆包。</p>
     <audio id="voice-audio" controls hidden></audio>
+  </dialog>
+  <dialog id="doubao-dialog" aria-labelledby="doubao-title">
+    <form id="doubao-form">
+      <h2 id="doubao-title">连接豆包</h2>
+      <p class="provider-links">豆包账号在火山方舟开通后，糯米就能用它查资料。用量计入你自己的账户。</p>
+      <label for="ark-key">火山方舟密钥</label>
+      <input id="ark-key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="粘贴火山方舟的 API Key">
+      <p class="provider-links"><a href="https://ark.volcengine.com/region:cn-beijing/apikey" target="_blank" rel="noopener noreferrer">获取密钥</a><a href="https://ark.volcengine.com/region:cn-beijing/openManagement?advancedActiveKey=component&amp;tab=DoubaoSearch" target="_blank" rel="noopener noreferrer">开通豆包搜索</a></p>
+      <label for="voice-key">豆包语音密钥（可选）</label>
+      <input id="voice-key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="粘贴豆包语音的 API Key">
+      <p class="provider-links"><a href="https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh" target="_blank" rel="noopener noreferrer">开通软糯语音</a></p>
+      <label for="voice-choice">手机朗读声音</label>
+      <select id="voice-choice"><option value="">温柔女声（自动）</option></select>
+      <p class="chat-status" id="doubao-status" role="status"></p>
+      <div class="dialog-buttons">
+        <button type="button" id="disconnect-doubao" hidden>断开</button>
+        <button type="button" data-close>返回</button>
+        <button type="submit" class="primary" id="save-doubao">保存连接</button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>
